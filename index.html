@@ -230,7 +230,7 @@
 </div>
 
 <audio id="song" src="cancion.mp3" loop preload="auto"></audio>
-<button class="mute" id="muteBtn" aria-label="Silenciar o activar la música">&#9834;</button>
+<button class="mute" id="playBtn" aria-label="Pausar o reproducir la música">&#10074;&#10074;</button>
 
 <div class="petals" id="petals" aria-hidden="true"></div>
 
@@ -320,13 +320,13 @@
     }
   })();
 
-  // Entry overlay + music
+  // Entry overlay + music (autoplay al abrir, luego play/pausa a voluntad)
   (function(){
     var overlay=document.getElementById('enter');
     var btn=document.getElementById('enterBtn');
     var song=document.getElementById('song');
-    var mute=document.getElementById('muteBtn');
-    var TARGET=0.7; // final volume
+    var ctrl=document.getElementById('playBtn');
+    var TARGET=0.7; // volumen final
     var opened=false;
 
     function fadeIn(){
@@ -342,6 +342,20 @@
       step();
     }
 
+    // Refleja en el botón si está sonando (❚❚ = pausar) o pausada (▶ = reproducir)
+    function updateBtn(){
+      if(!ctrl||!song) return;
+      if(song.paused){
+        ctrl.innerHTML='&#9654;';
+        ctrl.classList.add('paused');
+        ctrl.setAttribute('aria-label','Reproducir la música');
+      }else{
+        ctrl.innerHTML='&#10074;&#10074;';
+        ctrl.classList.remove('paused');
+        ctrl.setAttribute('aria-label','Pausar la música');
+      }
+    }
+
     function open(){
       if(opened) return; opened=true;
       document.body.classList.add('entered');
@@ -349,26 +363,30 @@
       overlay.classList.add('hide');
       setTimeout(function(){overlay.style.display='none';},1200);
 
-      if(song){
+      if(song&&ctrl){
+        ctrl.classList.add('show'); // el botón queda fijo durante toda la navegación
         var p=song.play();
         if(p&&p.then){
-          p.then(function(){fadeIn();mute.classList.add('show');})
-           .catch(function(){/* sin archivo de música o bloqueado: la carta abre igual */});
+          p.then(function(){fadeIn();})
+           .catch(function(){/* si el navegador bloquea el autoplay, queda el botón para darle play a mano */});
         }else{
-          fadeIn();mute.classList.add('show');
+          fadeIn();
         }
+        updateBtn();
       }
     }
 
     if(btn) btn.addEventListener('click',open);
 
-    if(mute){
-      mute.addEventListener('click',function(){
+    if(ctrl){
+      ctrl.addEventListener('click',function(){
         if(!song) return;
-        song.muted=!song.muted;
-        mute.classList.toggle('muted',song.muted);
-        mute.innerHTML=song.muted?'&#128263;':'&#9834;';
+        if(song.paused){ song.volume=TARGET; song.play(); }
+        else{ song.pause(); }
       });
+      // mantiene el ícono sincronizado con el estado real del audio
+      song.addEventListener('play',updateBtn);
+      song.addEventListener('pause',updateBtn);
     }
   })();
 
